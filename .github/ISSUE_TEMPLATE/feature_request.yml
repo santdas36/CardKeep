@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest something new, or support for another bank or card.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: What problem would this solve for you?
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: How you'd expect it to work, or anything you've tried. No real card or statement data, please.

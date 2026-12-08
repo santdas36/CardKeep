@@ -3,6 +3,7 @@
 # CardKeep
 
 [![Release](https://img.shields.io/github/v/release/santdas36/CardKeep)](https://github.com/santdas36/CardKeep/releases)
+[![CI](https://github.com/santdas36/CardKeep/actions/workflows/ci.yml/badge.svg)](https://github.com/santdas36/CardKeep/actions/workflows/ci.yml)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84)](#)
 [![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey)](LICENSE)
 
@@ -48,7 +49,7 @@ You need JDK 17, the Android SDK (platform 36) and Gradle 8.14.3. There's no Gra
 ```sh
 gradle :app:assembleDebug        # debug build (app.cardkeep.debug, installs next to release)
 gradle :app:assembleRelease      # release build
-gradle :app:testReleaseUnitTest  # tests
+gradle :app:testDebugUnitTest    # tests
 ```
 
 Release builds are signed if a `keystore.properties` file (git-ignored) exists at the repo root:
@@ -82,31 +83,9 @@ Kotlin, Jetpack Compose (Material 3), Room + SQLCipher, WorkManager, CameraX + M
 
 ## Contributing
 
-Issues and PRs are welcome. A few rules:
+Issues and PRs are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it covers setup, the rules on real data and network access, statement parsers and card art. CI runs the unit tests and a debug build on every pull request.
 
-- Never commit real card numbers, statements, PDFs or passwords. Tests use made-up data.
-- No new network access, analytics or tracking.
-- Database changes need a migration in `data/AppDatabase.kt` and the generated schema from `app/schemas/`.
-- New statement parsers go in `ingest/` with a test in `ParserTest`.
-
-### Card art
-
-Card designs live in [`ui/CardArt.kt`](app/src/main/java/app/cardkeep/ui/CardArt.kt), one entry per card:
-
-```kotlin
-CardArt(
-    "hdfc_millennia",                 // id: bank_card
-    HDFC,                             // bank, as named in domain/Issuers.kt
-    "Millennia",                      // display name
-    listOf(0xFF1A3A8C, 0xFF2D66D4),   // background gradient
-    Motif.SHEEN,                      // pattern
-    listOf(0xFF9CC0FF),               // pattern colours
-    listOf("millennia"),              // nickname words that pick this design
-    // optional: light = true for light cards, x/y to move the pattern, horizontal = true
-),
-```
-
-See the `Motif` enum for the available patterns. Match the card's colours and pattern, but leave out logos, names and network marks. In the PR, say which card it's based on; please don't attach card images.
+Please report security problems privately, as described in [SECURITY.md](SECURITY.md). Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Credits
 
