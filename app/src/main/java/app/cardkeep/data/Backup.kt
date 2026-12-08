@@ -289,9 +289,9 @@ object Backup {
             db.dao().clearHolderNames()
             db.dao().putHolderNames(names.filter { it.name.isNotEmpty() }.distinctBy { it.name })
 
-            // Email: shared settings, then the accounts. An account already on this phone keeps its app
-            // password; any other must have one entered (it shows as needing it).
-            val oldPasswords = d.mailAccounts().associate { it.user.lowercase() to it.passwordEnc }
+            // Only an unchanged mailbox identity and endpoint may keep a local app password.
+            // Snapshot before replacing accounts: imported entries must never become credential sources.
+            val oldAccounts = d.mailAccounts()
             d.clearMailSource()
             d.clearMailAccounts()
             val mail = j.optJSONObject("mail")
@@ -310,7 +310,9 @@ object Backup {
             d.putMailAccounts(
                 accounts.map { a ->
                     val user = a.optString("user").trim()
-                    MailAccount(user = user, host = a.optString("host", "imap.gmail.com"), port = a.optInt("port", 993), passwordEnc = oldPasswords[user.lowercase()])
+                    val host = a.optString("host", "imap.gmail.com")
+                    val port = a.optInt("port", 993)
+                    MailAccount(user = user, host = host, port = port, passwordEnc = retainedMailPassword(oldAccounts, user, host, port))
                 }.filter { it.user.isNotBlank() }.distinctBy { it.user.lowercase() },
             )
         }
@@ -326,6 +328,10 @@ object Backup {
         }
         return cards.size
     }
+
+    /** Exact identity/endpoint match only; ambiguous local matches require password re-entry too. */
+    internal fun retainedMailPassword(existing: List<MailAccount>, user: String, host: String, port: Int): ByteArray? =
+        existing.singleOrNull { it.user == user && it.host == host && it.port == port }?.passwordEnc
 
     /** Vault output for one card, without importing security types into the data layer. */
     class CardSecretBlobs(val number: ByteArray?, val expiry: ByteArray?, val cvv: ByteArray?, val holder: ByteArray?)
