@@ -8,8 +8,22 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
   - package-ecosystem: gradle
     directory: /
     schedule:
       interval: monthly
     open-pull-requests-limit: 5
+    # Libraries that must share a version move together in one PR.
+    groups:
+      kotlin:
+        # Kotlin, its Compose compiler plugin and KSP must match.
+        patterns: ["org.jetbrains.kotlin.*", "org.jetbrains.kotlin:*", "com.google.devtools.ksp*"]
+      room:
+        patterns: ["androidx.room:*"]
+      camerax:
+        patterns: ["androidx.camera:*"]
+    # Major versions (Android Gradle Plugin 9 and the like) are migrations, done by hand.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
