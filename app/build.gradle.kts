@@ -38,7 +38,7 @@ android {
         applicationId = "app.cardkeep"
         minSdk = 26
         targetSdk = 36
-        versionName = "1.3.0" // bump by hand for releases
+        versionName = "1.3.1" // bump by hand for releases
         versionCode = versionCodeOf(versionName!!)
         androidResources { localeFilters += "en" }
     }
