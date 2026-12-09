@@ -13,13 +13,29 @@ Built for Indian banks and cards first.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/onboarding.webp" alt="Welcome screen" width="170"></td>
-    <td><img src="docs/screenshots/home.webp" alt="Home" width="170"></td>
-    <td><img src="docs/screenshots/card.webp" alt="Card details" width="170"></td>
-    <td><img src="docs/screenshots/transaction.webp" alt="Editing a transaction" width="170"></td>
-    <td><img src="docs/screenshots/email.webp" alt="Email statement setup" width="170"></td>
+    <td><img src="docs/screenshots/1-home.webp" alt="Home: total to pay, due dates and credit used" width="250"></td>
+    <td><img src="docs/screenshots/2-spends.webp" alt="A card's spends this cycle" width="250"></td>
+    <td><img src="docs/screenshots/3-activity.webp" alt="Activity: every card's spends by category" width="250"></td>
   </tr>
 </table>
+
+<details>
+<summary>More screenshots</summary>
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/4-due-dates.webp" alt="Cards due on a tapped date" width="250"></td>
+    <td><img src="docs/screenshots/5-credit-used.webp" alt="Credit used, card by card" width="250"></td>
+    <td><img src="docs/screenshots/6-milestones.webp" alt="Milestones: fee waiver and bonus targets" width="250"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/7-subscriptions.webp" alt="Subscriptions found on a card" width="250"></td>
+    <td><img src="docs/screenshots/8-all-paid.webp" alt="All paid: spends building up for the next bills" width="250"></td>
+    <td><img src="docs/screenshots/9-search.webp" alt="Search by the tab bar" width="250"></td>
+  </tr>
+</table>
+
+</details>
 
 ▶ [Watch the demo](docs/demo.mp4)
 
