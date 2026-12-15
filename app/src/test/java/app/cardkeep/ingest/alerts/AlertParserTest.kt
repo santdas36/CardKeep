@@ -4,6 +4,7 @@ import app.cardkeep.ingest.TxnKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -351,7 +352,33 @@ class AlertParserTest {
         assertEquals("1234", a.last4)
         assertEquals("CAFE COFFEE", a.merchant)
         assertEquals(3000000L, a.availablePaise)
-        assertEquals(ist(2026, 11, 5), a.atMillis)
+        assertEquals(ist(2026, 11, 5, 14, 15), a.atMillis)
+    }
+
+    @Test fun idfcFirstSpendWithHelplineFooter() {
+        val a = ok("AD-IDFCFB-S", "Transaction Successful! INR 243.00 spent on your IDFC FIRST Bank Credit Card ending XX1234 at SAMPLE STORE on 08 DEC 2026 at 08:38 PM. Avbl Limit: INR 30,000.00 If not done by you, call 1800000000 for dispute or to block your card SMS CCBLOCK 1234 to 5600000. Enjoy Zero Forex Markup on all international transactions.")
+        assertEquals(TxnKind.SPEND, a.kind)
+        assertEquals("1234", a.last4)
+        assertEquals(24300L, a.amountPaise)
+        assertEquals("SAMPLE STORE", a.merchant)
+        assertEquals(3000000L, a.availablePaise)
+        assertEquals(ist(2026, 12, 8, 20, 38), a.atMillis)
+    }
+
+    @Test fun idfcFirstSpendNoPeriodAfterTime() {
+        val a = ok("AD-IDFCFB-S", "Delicious Purchase! INR 305.00 spent on your IDFC FIRST Bank Credit Card ending XX1234 at SAMPLE CAFE on 20 NOV 2026 at 12:05 PM Avbl Limit: INR 30,000.00 If not done by you, call 1800000000 for dispute or to block your card SMS CCBLOCK 1234 to 5600000")
+        assertEquals("SAMPLE CAFE", a.merchant)
+        assertEquals(ist(2026, 11, 20, 12, 5), a.atMillis)
+    }
+
+    @Test fun idfcFirstPayment() {
+        val a = ok("AD-IDFCFB-S", "Thank you for payment of INR 1,000.00 towards your FIRST WOW! Black Credit Card XX1234 on 19 Nov 2026. IDFC FIRST Bank")
+        assertEquals("IDFC FIRST", a.issuer)
+        assertEquals(TxnKind.PAYMENT, a.kind)
+        assertTrue(a.isCredit)
+        assertEquals("1234", a.last4)
+        assertEquals(100000L, a.amountPaise)
+        assertEquals(ist(2026, 11, 19), a.atMillis)
     }
 
     @Test fun federalSpend() {

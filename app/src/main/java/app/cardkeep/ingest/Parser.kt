@@ -96,10 +96,12 @@ open class LabelParser(
 
         val periodDates = fields.dates(period, 2)
         val dueDate = fields.date(due)
+        // IDFC FIRST: "Statement Date 21/Oct/2026 to 20/Nov/2026" is the period; the statement date is its end.
+        val stmtRange = fields.range(stmtDate)
         // A statement date after the due date, or months before it, was read from the wrong place.
         fun sane(d: LocalDate?) = d?.takeIf { dueDate == null || (!it.isAfter(dueDate) && !it.isBefore(dueDate.minusDays(62))) }
-        val stmt = sane(fields.date(stmtDate)) ?: sane(periodDates.getOrNull(1)) ?: sane(Text.bareDate(lines))
-        val periodStart = periodDates.getOrNull(0)
+        val stmt = sane(stmtRange?.second) ?: sane(fields.date(stmtDate)) ?: sane(periodDates.getOrNull(1)) ?: sane(Text.bareDate(lines))
+        val periodStart = periodDates.getOrNull(0) ?: stmtRange?.first
 
         val txns = transactionLines(lines, stmt, periodStart)
         val equation by lazy { Text.summaryEquation(lines) }
@@ -221,6 +223,11 @@ private class HeaderFields(private val lines: List<String>) {
     fun dates(labels: List<String>, n: Int): List<LocalDate> {
         for ((i, l) in lower.withIndex()) {
             val label = labels.firstOrNull { l.contains(it) } ?: continue
+            // Column layout: take this column's own dates, not the first n on the values row.
+            column(i, label)?.let { (values, at) ->
+                val ds = values.drop(at).take(n).mapNotNull { Text.date(it) }
+                if (ds.size == n) return ds
+            }
             val after = lines[i].substring(l.indexOf(label) + label.length) + " " + lines.getOrElse(i + 1) { "" }
             val ds = Text.dateTokens(after).mapNotNull { Text.date(it) }
             if (ds.size >= n) return ds.take(n)
@@ -233,29 +240,51 @@ private class HeaderFields(private val lines: List<String>) {
             val label = labels.firstOrNull { l.contains(it) } ?: continue
             val start = l.indexOf(label)
 
-            // Column layout: several labels on this line, values in the same order on one of the next few lines
-            // (other text can sit in between, e.g. HDFC's address block). A period column holds two dates.
-            val onLine = allLabelsOnLine(l)
-            if (onLine.size >= 2) {
-                val sameKind = onLine.filter { kindOf(it) == kindOf(label) }
-                val idx = sameKind.indexOfFirst { start >= it.second && start < it.second + it.first.length }
-                if (idx >= 0) {
-                    val widths = sameKind.map { width(it.first) }
-                    for (next in lines.drop(i + 1).take(3)) {
-                        if (allLabelsOnLine(next.lowercase()).isNotEmpty()) break
-                        val values = if (kindOf(label) == Kind.DATE) Text.dateTokens(next) else Text.signedAmounts(next)
-                        if (values.size == widths.sum()) return values[widths.take(idx).sum()]
-                        // Only lines without figures may sit in between; a row of other figures ends the search.
-                        if (values.isNotEmpty()) break
-                    }
-                }
-            }
+            column(i, label)?.let { (values, at) -> return values[at] }
 
             // Inline: value after the label on the same line.
             val rest = lines[i].substring(start + label.length)
             pick(stripNextLabel(rest))?.let { return it }
             // Value on the following line.
             lines.getOrNull(i + 1)?.let { n -> if (allLabelsOnLine(n.lowercase()).isEmpty()) pick(n)?.let { return it } }
+        }
+        return null
+    }
+
+    /**
+     * Column layout: several labels on line [i], values in the same order on one of the next few lines
+     * (other text can sit in between, e.g. HDFC's address block). A period column holds two dates.
+     * Returns the values row and where [label]'s column starts in it.
+     */
+    private fun column(i: Int, label: String): Pair<List<String>, Int>? {
+        val l = lower[i]
+        val start = l.indexOf(label)
+        val onLine = allLabelsOnLine(l)
+        if (onLine.size < 2) return null
+        val sameKind = onLine.filter { kindOf(it) == kindOf(label) }
+        val idx = sameKind.indexOfFirst { start >= it.second && start < it.second + it.first.length }
+        if (idx < 0) return null
+        val widths = sameKind.map { width(it.first) }
+        for (next in lines.drop(i + 1).take(3)) {
+            if (allLabelsOnLine(next.lowercase()).isNotEmpty()) break
+            val values = if (kindOf(label) == Kind.DATE) Text.dateTokens(next) else Text.signedAmounts(next)
+            if (values.size == widths.sum()) return values to widths.take(idx).sum()
+            // A whole-rupee figure in the row (IDFC FIRST's "r50,000" credit limit) has no paise to find it by.
+            if (kindOf(label) == Kind.AMOUNT && values.size < widths.sum()) {
+                val loose = Text.looseAmounts(next)
+                if (loose.size == widths.sum()) return loose to widths.take(idx).sum()
+            }
+            // Only lines without figures may sit in between; a row of other figures ends the search.
+            if (values.isNotEmpty()) break
+        }
+        return null
+    }
+
+    /** "Statement Date 21/Oct/2026 to 20/Nov/2026": the first line with a label holds a from–to pair right after it. */
+    fun range(labels: List<String>): Pair<LocalDate, LocalDate>? {
+        for ((i, l) in lower.withIndex()) {
+            val label = labels.firstOrNull { l.contains(it) } ?: continue
+            return Text.dateRange(lines[i].substring(l.indexOf(label) + label.length))
         }
         return null
     }
@@ -317,7 +346,7 @@ object Text {
 
     private const val MON = "jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec"
     private const val DATE_RX =
-        "(?:\\d{1,2}[/\\-.]\\d{1,2}[/\\-.]\\d{2,4}|\\d{1,2}[ \\-](?:$MON)[a-z]*[ \\-,]*\\d{2,4}|(?:$MON)[a-z]* \\d{1,2},? \\d{4})"
+        "(?:\\d{1,2}[/\\-.]\\d{1,2}[/\\-.]\\d{2,4}|\\d{1,2}[ \\-/](?:$MON)[a-z]*[ \\-,/]*\\d{2,4}|(?:$MON)[a-z]* \\d{1,2},? \\d{4})"
     private const val AMOUNT_RX = "(?<![\\d,.])\\d+(?:,\\d+)*\\.\\d{2}(?!\\d)"
 
     private val DATE = Regex(DATE_RX, RegexOption.IGNORE_CASE)
@@ -344,7 +373,9 @@ object Text {
     fun creditLimit(lines: List<String>): Long? {
         for ((i, l) in lines.withIndex()) {
             val low = l.lowercase()
-            if (!low.contains("credit limit") || low.contains("available credit limit") && !low.contains("total credit limit")) continue
+            // A heading row that starts with the limit (IDFC FIRST: "Credit Limit Available Credit Limit Cash Limit …") is fine.
+            val headed = low.startsWith("credit limit")
+            if (!low.contains("credit limit") || low.contains("available credit limit") && !low.contains("total credit limit") && !headed) continue
             if (low.contains(':') && !low.contains("total credit limit")) {
                 amounts(l.substringAfter(':')).firstOrNull()?.let { return paise(it) }
                 continue
@@ -353,7 +384,7 @@ object Text {
                 val toks = next.split(' ').filter { it.isNotBlank() }
                     .let { t -> t.zipWithNext { a, b -> if (a == "C" || a == "₹") "$a$b" else null }.filterNotNull().ifEmpty { null } ?: t }
                 val vals = toks.mapNotNull { MONEY_TOKEN.matchEntire(it)?.groupValues?.get(1) }
-                if (vals.size >= 2 && vals.size == toks.size && vals.none { it.contains('.') }) return paise(vals.first())
+                if (vals.size >= 2 && vals.size == toks.size && (headed || vals.none { it.contains('.') })) return paise(vals.first())
             }
         }
         return null
@@ -431,11 +462,27 @@ object Text {
         SIGNED_AMOUNT.findAll(s).map { m -> if (m.groupValues[2].isNotEmpty()) "-" + m.groupValues[1] else m.groupValues[1] }.toList()
     fun dateTokens(s: String): List<String> = DATE.findAll(s).map { it.value }.toList()
 
+    private val RANGE = Regex("^\\s*:?\\s*($DATE_RX)\\s*(?:to|-|–)\\s*($DATE_RX)", RegexOption.IGNORE_CASE)
+
+    /** A from–to pair at the start of [s], e.g. " 21/Oct/2026 to 20/Nov/2026"; null unless the second is later. */
+    fun dateRange(s: String): Pair<LocalDate, LocalDate>? {
+        val m = RANGE.find(s) ?: return null
+        val from = date(m.groupValues[1]) ?: return null
+        val to = date(m.groupValues[2]) ?: return null
+        return (from to to).takeIf { to.isAfter(from) }
+    }
+
+    private val LOOSE_AMOUNT = Regex("(?<![\\d,.])(\\d+(?:,\\d{2,3})*(?:\\.\\d{2})?)(?![\\d,.])(\\s*(?:Cr|CR|cr)\\b)?")
+
+    /** Like [signedAmounts], but whole rupees ("50,000") count too. Dates are taken out first. */
+    fun looseAmounts(s: String): List<String> =
+        LOOSE_AMOUNT.findAll(DATE.replace(s, " ")).map { m -> if (m.groupValues[2].isNotEmpty()) "-" + m.groupValues[1] else m.groupValues[1] }.toList()
+
     fun paise(s: String): Long? = s.replace(",", "").toBigDecimalOrNull()?.movePointRight(2)?.toLong()
 
     private val formats: List<DateTimeFormatter> = listOf(
         "d/M/uuuu", "d-M-uuuu", "d.M.uuuu", "d/M/uu", "d-M-uu", "d.M.uu",
-        "d MMM uuuu", "d-MMM-uuuu", "d MMM uu", "d-MMM-uu", "d MMMM uuuu", "d-MMMM-uuuu", "d MMM, uuuu",
+        "d MMM uuuu", "d-MMM-uuuu", "d/MMM/uuuu", "d MMM uu", "d-MMM-uu", "d/MMM/uu", "d MMMM uuuu", "d-MMMM-uuuu", "d MMM, uuuu",
         "MMM d, uuuu", "MMMM d, uuuu", "MMM d uuuu", "MMMM d uuuu",
     ).map {
         DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(it).toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT)

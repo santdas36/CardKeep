@@ -358,8 +358,10 @@ object AlertParser {
 
     private fun monthNo(name: String) = months.indexOf(name.take(3).lowercase()) + 1
 
+    private val atClock = Regex("\\s+at\\s+(?=\\d{1,2}:\\d{2})", OPT)
+
     internal fun parseDate(raw: String, now: Long): Long? = runCatching {
-        val s = raw.trim()
+        val s = atClock.replace(raw.trim(), " ")
         isoDate.find(s)?.let { m ->
             val g = m.groupValues
             return@runCatching at(LocalDate.of(g[1].toInt(), g[2].toInt(), g[3].toInt()), g[4].ifEmpty { null }, g[5].ifEmpty { null }, g[6].ifEmpty { null }, null)

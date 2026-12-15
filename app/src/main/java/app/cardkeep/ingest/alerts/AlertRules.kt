@@ -94,7 +94,9 @@ internal object AlertRules {
         r("Punjab National Bank", SPEND, false, "debited with $AMTC,?\\s*(?<d>$DMY$TIME) thru card $XL4", "debit", strict = true),
         r("ICICI Bank", SPEND, false, "$AMTC spent using ICICI Bank Card $XL4 on (?<d>$DMON) on $M\\.\\s*Avl Limit:?\\s*$LIM"),
         r("ICICI Bank", SPEND, false, "$AMTC spent using ICICI Bank Card $XL4 on (?<d>$DMON) on $M\\.?\\s*\\z"),
-        r("IDFC FIRST", SPEND, false, "$AMTC spent on your IDFC FIRST Bank Credit Card ending $XL4 at $M on (?<d>$DMON)(?:.*?Avbl?\\s*Limit:?\\s*$LIM)?", "credit"),
+        r("IDFC FIRST", SPEND, false, "$AMTC spent on your IDFC FIRST Bank Credit Card ending $XL4 at $M on (?<d>$DMON(?: at \\d{1,2}:\\d{2}\\s*[ap]m)?)(?:.*?Avbl?\\s*Limit:?\\s*$LIM)?", "credit"),
+        // "Thank you for payment of INR 1,000.00 towards your FIRST WOW! Black Credit Card XX1234 on 19 Nov 2026. IDFC FIRST Bank"
+        r("IDFC FIRST", PAYMENT, true, "Thank you for (?:the )?payment of $AMTC towards your (?:.{0,40}? )?Credit Card (?:ending (?:with )?)?$XL4 on (?<d>$DMON)", "credit", strict = true),
         r("Federal Bank", SPEND, false, "$AMTC spent on your credit card ending with $XL4 at $M on (?<d>$DMY)(?:.*?Available\\s*limit:?\\s*$LIM)?", "credit", strict = true),
         r("AU Bank", SPEND, false, "$AMTC spent at $M on AU Bank Credit Card $XL4 (?<d>$DMY)", "credit"),
         r("Amex", SPEND, false, "(?:You've )?spent $AMTC on your (?:AMEX|American Express)(?: Card)?\\s*\\*+\\s*(?<l4>\\d{4,5}) at $M on (?<d>\\d{1,2} [A-Za-z]+ \\d{4})"),
@@ -121,6 +123,9 @@ internal object AlertRules {
 
     private val withoutOtp = Regex("without\\s+(?:pin\\s*/\\s*)?otp")
 
+    // Helpline footers on completed spends (IDFC FIRST: "call 1800... for dispute or to block your card").
+    private val helpline = Regex("\\bfor\\s+(?:a\\s+)?dispute\\s+or\\s+to\\s+block\\b")
+
     private val reject: List<Regex> = listOf(
         // OTP and codes
         "\\b(?:otp|one[- ]time (?:password|pin)|verification code|passcode|cvv)\\b",
@@ -145,7 +150,7 @@ internal object AlertRules {
     private val link = Regex("\\bhttps?://\\S+|\\b[a-z0-9-]+(?:\\.[a-z0-9-]+)+/\\S*")
 
     fun isRejected(text: String): Boolean {
-        val t = withoutOtp.replace(link.replace(text.lowercase(), " "), " ")
+        val t = helpline.replace(withoutOtp.replace(link.replace(text.lowercase(), " "), " "), " ")
         return reject.any { it.containsMatchIn(t) }
     }
 }

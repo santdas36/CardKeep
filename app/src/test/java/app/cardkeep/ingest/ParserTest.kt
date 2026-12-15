@@ -366,6 +366,47 @@ class ParserTest {
         assertTrue(Parsers.validate(p).note, Parsers.validate(p).ok)
     }
 
+    // IDFC FIRST (synthetic): ₹ extracted as "r", month-name dates between slashes, the statement date line
+    // holds the whole period, and the summary row's credit limit has no paise.
+    @Test fun idfcFirstLayout() {
+        val text = """
+            Credit Card Statement
+            Statement Date 21/Oct/2026 to 20/Nov/2026
+            TEST USER
+            FIRST WOW! Black Statement Summary
+            Total Amount Due Minimum Amount Due Credit Limit Payment Due Date Statement Period
+            r1,520.00 DR r100.00 DR r50,000 05/Dec/2026 21/Oct/2026 - 20/Nov/2026
+            Rewards Summary
+            Opening Balance r2,000.00
+            Opening Balance 990
+            Purchases + r1,520.00
+            Earned this Month + 40
+            Payments & Refunds - r2,000.00
+            Total Amount Due = r1,520.00 DR
+            YOUR TRANSACTIONS
+            Card Number: XXXX XXXX XXXX 1234
+            Date Details EMI Eligibility Forex Transactions Total Amount (r)
+            02/11/2026 SAMPLE GROCER, BANGALORE 1,000.00 DR
+            04/11/2026 SI Payment Received ,Thank You 2,000.00 CR
+            15/11/2026 SAMPLE CAFE, BANGALORE 520.00 DR
+            Your Card Information
+            Credit Limit Available Credit Limit Cash Limit Available Cash Limit
+            50,000 48,480.00 50,000 50,000
+        """.trimIndent()
+        val p = Parsers.forIssuer("IDFC FIRST").parse(text)
+        assertEquals(LocalDate.of(2026, 11, 20), p.statementDate)
+        assertEquals(LocalDate.of(2026, 10, 21), p.periodStart)
+        assertEquals(LocalDate.of(2026, 12, 5), p.dueDate)
+        assertEquals(152_000L, p.totalDuePaise)
+        assertEquals(10_000L, p.minDuePaise)
+        assertEquals(200_000L, p.openingPaise)
+        assertEquals(5_000_000L, p.creditLimitPaise)
+        assertEquals("1234", p.last4)
+        assertEquals(3, p.lines.size)
+        assertTrue(p.lines.single { it.description.startsWith("SI Payment") }.isCredit)
+        assertTrue(Parsers.validate(p).note, Parsers.validate(p).ok)
+    }
+
     @Test fun hdfcLayout() {
         val p = Parsers.forIssuer("HDFC Bank").parse(hdfcLayout)
         assertEquals(LocalDate.of(2026, 9, 15), p.statementDate)
